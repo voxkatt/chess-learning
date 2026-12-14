@@ -147,11 +147,10 @@ button { cursor: pointer; }
 .week-chart b { color: #929792; font-size: 10px; font-weight: 500; }
 .goal-card { display: flex; flex-direction: column; }
 .goal-card .card-heading strong { color: var(--muted); font-size: 11px; }
-.progress-ring { width: 128px; height: 128px; border-radius: 50%; margin: 13px auto 0; display: grid; place-items: center; background: conic-gradient(var(--green) 60%, #edf0ec 0); position: relative; }
-.progress-ring::after { content: ""; position: absolute; inset: 10px; border-radius: 50%; background: #fff; }
-.progress-ring div { position: relative; z-index: 1; display: grid; text-align: center; }
-.progress-ring strong { font-size: 20px; }
-.progress-ring span { color: var(--muted); font-size: 9px; }
+.profile-metrics { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); align-items: center; gap: 8px; }
+.profile-metrics div { display: grid; justify-items: center; gap: 5px; }
+.profile-metrics strong { font-family: "Manrope", sans-serif; font-size: 23px; }
+.profile-metrics span { color: var(--muted); font-size: 10px; text-align: center; }
 
 .puzzle-layout, .review-layout { display: grid; grid-template-columns: 280px minmax(360px, 620px); justify-content: center; gap: 26px; }
 .puzzle-panel, .review-panel { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 24px; min-height: 520px; }
@@ -167,6 +166,9 @@ button { cursor: pointer; }
 .board-toolbar { height: 44px; display: flex; justify-content: flex-end; gap: 8px; }
 .board-toolbar button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 0 12px; color: #737a75; }
 .chess-board { width: 100%; aspect-ratio: 1; display: grid; grid-template-columns: repeat(8, 1fr); border-radius: 8px; overflow: hidden; box-shadow: 0 12px 28px rgba(25,43,29,.12); }
+#puzzleBoard.cg-wrap { display: block; position: relative; }
+#puzzleBoard cg-board { border-radius: 8px; }
+#puzzleBoard coords { font-family: "DM Sans", sans-serif; font-size: 9px; font-weight: 700; }
 .square { border: 0; padding: 0; display: grid; place-items: center; font-family: Georgia, "Times New Roman", serif; font-size: clamp(26px, 5vw, 58px); line-height: 1; user-select: none; position: relative; }
 .square.light { background: var(--white-square); }
 .square.dark { background: var(--dark-square); }
@@ -210,6 +212,27 @@ button { cursor: pointer; }
 
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); background: var(--ink); color: #fff; border-radius: 9px; padding: 11px 16px; font-size: 12px; opacity: 0; pointer-events: none; transition: .22s; z-index: 50; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.account-dialog {
+  position: fixed; inset: 0; width: min(440px, calc(100vw - 32px)); max-width: none;
+  border: 1px solid var(--line); border-radius: 16px; padding: 0; color: var(--ink);
+  background: #fff; box-shadow: 0 24px 80px rgba(20,30,22,.2);
+}
+.account-dialog::backdrop { background: rgba(18, 25, 20, .45); backdrop-filter: blur(3px); }
+.account-content { padding: 30px; }
+.account-content h2 { margin: 12px 0 6px; font-family: "Manrope", sans-serif; font-size: 23px; }
+.account-content > p { margin: 0 0 20px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.dialog-close-form { position: absolute; top: 12px; right: 12px; }
+.dialog-close { width: 32px; height: 32px; border: 0; border-radius: 50%; background: #f3f4f1; color: #677069; font-size: 22px; }
+#accountForm { display: grid; gap: 13px; }
+#accountForm label { display: grid; gap: 6px; font-size: 12px; font-weight: 700; }
+#accountForm input { width: 100%; height: 42px; border: 1px solid var(--line); border-radius: 8px; padding: 0 11px; outline: 0; }
+#accountForm input:focus { border-color: #9eb69d; box-shadow: 0 0 0 3px var(--green-soft); }
+.account-submit { width: 100%; margin-top: 3px; }
+.account-switch { display: block; margin: 14px auto 0; }
+.account-signout { width: 100%; margin-top: 18px; }
+.account-config-notice { margin: 18px 0; border-radius: 9px; background: #fff8ed; color: #755e3e; padding: 12px; font-size: 12px; line-height: 1.55; }
+.account-config-notice code { font-size: 11px; }
 
 @media (max-width: 980px) {
   .app-shell { grid-template-columns: 80px minmax(0, 1fr); }
@@ -263,6 +286,7 @@ button { cursor: pointer; }
   .continue-copy .primary-button { height: 40px; padding-inline: 10px; gap: 8px; }
   .mini-board { width: 140px; height: 140px; }
   .progress-card, .goal-card { height: 200px; }
+  .profile-metrics strong { font-size: 19px; }
   .section-heading { align-items: center; }
   .search-field { width: 150px; }
 }

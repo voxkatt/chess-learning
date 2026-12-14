@@ -1,3 +1,42 @@
+import { Chessground } from "./vendor/chessground/chessground.js";
+import { Chess } from "./vendor/chess.js/chess.js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabase-config.js";
+
+const defaultProgress = {
+  xp: 0,
+  puzzlesSolved: 0,
+  gamesReviewed: 0,
+  streakDays: 0,
+  lastActiveDate: null,
+  dailyActivity: {},
+};
+
+function progressStorageKey(userId = "guest") {
+  return `chessly-progress-${userId}`;
+}
+
+function readProgress(userId = "guest") {
+  try {
+    const stored = JSON.parse(localStorage.getItem(progressStorageKey(userId)) || "{}");
+    return {
+      ...defaultProgress,
+      ...stored,
+      dailyActivity: { ...defaultProgress.dailyActivity, ...stored.dailyActivity },
+    };
+  } catch (error) {
+    console.error("Could not read saved progress:", error);
+    return { ...defaultProgress, dailyActivity: {} };
+  }
+}
+
+let progress = readProgress();
+let supabaseClient = null;
+let signedInUser = null;
+let syncReady = false;
+let accountMode = "signup";
+let puzzleGame;
+let puzzleGround;
+
 const boardPieces = {
   r: "♜", n: "♞", b: "♝", q: "♛", k: "♚", p: "♟",
   R: "♖", N: "♘", B: "♗", Q: "♕", K: "♔",
@@ -20,8 +59,7 @@ function renderBoard(element, fen, options = {}) {
   const board = fenToBoard(fen);
   board.forEach((row, rowIndex) => {
     row.forEach((piece, colIndex) => {
-      const square = document.createElement(options.static ? "div" : "button");
-      if (!options.static) square.type = "button";
+      const square = document.createElement("div");
       square.className = `square ${(rowIndex + colIndex) % 2 ? "dark" : "light"}`;
       square.dataset.row = rowIndex;
       square.dataset.col = colIndex;
@@ -32,11 +70,6 @@ function renderBoard(element, fen, options = {}) {
         span.textContent = boardPieces[piece];
         square.appendChild(span);
       }
-      if (options.selected?.row === rowIndex && options.selected?.col === colIndex) square.classList.add("selected");
-      if (options.legal?.some((move) => move.row === rowIndex && move.col === colIndex)) {
-        square.classList.add(piece ? "capture" : "legal");
-      }
-      if (!options.static) square.addEventListener("click", () => options.onSquare?.(rowIndex, colIndex, square));
       element.appendChild(square);
     });
   });
@@ -49,7 +82,6 @@ function renderMiniBoard(element, fen) {
 }
 
 renderMiniBoard(document.querySelector("#miniBoard"));
-document.querySelectorAll(".mini-board").forEach((board) => board.querySelectorAll("button").forEach((button) => button.disabled = true));
 
 const puzzles = [
   {
@@ -78,11 +110,6 @@ const puzzles = [
   },
 ];
 let puzzleIndex = 0;
-let selectedSquare = null;
-
-function puzzleSquareName(row, col) {
-  return `${String.fromCharCode(97 + col)}${8 - row}`;
-}
 
 function loadPuzzle() {
   const puzzle = puzzles[puzzleIndex];
@@ -91,82 +118,55 @@ function loadPuzzle() {
   document.querySelector("#puzzleRating").textContent = puzzle.rating;
   document.querySelector("#solvedCount").textContent = puzzle.solved;
   document.querySelector("#moveFeedback").textContent = "Choose a white piece to begin.";
-  selectedSquare = null;
+  document.querySelector("#moveFeedback").style.color = "";
+  puzzleGame = new Chess(puzzle.fen);
   renderPuzzleBoard();
 }
 
 function renderPuzzleBoard() {
   const puzzle = puzzles[puzzleIndex];
-  renderBoard(document.querySelector("#puzzleBoard"), puzzle.fen, {
-    selected: selectedSquare,
-    legal: selectedSquare ? getLocalMoves(selectedSquare) : [],
-    onSquare: handlePuzzleSquare,
-  });
-}
-
-function getLocalMoves(selected) {
-  const board = fenToBoard(puzzles[puzzleIndex].fen);
-  const piece = board[selected.row]?.[selected.col];
-  if (!piece) return [];
-  const moves = [];
-  const directions = piece.toLowerCase() === "r" || piece.toLowerCase() === "q"
-    ? [[1,0],[-1,0],[0,1],[0,-1]]
-    : piece.toLowerCase() === "b"
-      ? [[1,1],[1,-1],[-1,1],[-1,-1]]
-      : piece.toLowerCase() === "n"
-        ? [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]]
-        : piece.toLowerCase() === "k"
-          ? [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]
-          : [[-1,0],[-1,-1],[-1,1]];
-  for (const [dr, dc] of directions) {
-    for (let step = 1; step <= (piece.toLowerCase() === "n" || piece.toLowerCase() === "p" ? 1 : 7); step++) {
-      const row = selected.row + dr * step;
-      const col = selected.col + dc * step;
-      if (row < 0 || row > 7 || col < 0 || col > 7) break;
-      if (!board[row][col]) moves.push({ row, col });
-      else {
-        if (board[row][col] === board[row][col].toLowerCase()) moves.push({ row, col });
-        break;
-      }
-    }
+  const destinations = new Map();
+  for (const move of puzzleGame.moves({ verbose: true })) {
+    const squares = destinations.get(move.from) || [];
+    squares.push(move.to);
+    destinations.set(move.from, squares);
   }
-  return moves;
+  const config = {
+    fen: puzzleGame.fen(),
+    turnColor: puzzleGame.turn() === "w" ? "white" : "black",
+    orientation: "white",
+    coordinates: true,
+    viewOnly: false,
+    movable: {
+      free: false,
+      color: puzzleGame.turn() === "w" ? "white" : "black",
+      dests: destinations,
+      events: { after: handlePuzzleMove },
+    },
+  };
+  if (puzzleGround) puzzleGround.set(config);
+  else puzzleGround = Chessground(document.querySelector("#puzzleBoard"), config);
 }
 
-function handlePuzzleSquare(row, col) {
-  const board = fenToBoard(puzzles[puzzleIndex].fen);
-  const piece = board[row][col];
-  if (!selectedSquare) {
-    if (piece && piece === piece.toUpperCase()) {
-      selectedSquare = { row, col };
-      renderPuzzleBoard();
-      document.querySelector("#moveFeedback").textContent = `Selected ${puzzleSquareName(row, col)}. Choose a highlighted square.`;
-    }
+function handlePuzzleMove(from, to) {
+  const move = puzzleGame.move({ from, to, promotion: "q" });
+  if (!move) {
+    renderPuzzleBoard();
+    return;
+  }
+  const isSolution = puzzles[puzzleIndex].solution[0] === from &&
+    puzzles[puzzleIndex].solution[1] === to;
+  const feedback = document.querySelector("#moveFeedback");
+  if (isSolution) {
+    feedback.textContent = `Correct! ${from}–${to} is the winning tactic.`;
+    feedback.style.color = "#39743d";
+    updateProgress({ puzzlesSolved: progress.puzzlesSolved + 1 }, 40);
+    puzzleGround.set({ fen: puzzleGame.fen(), viewOnly: true });
   } else {
-    const legal = getLocalMoves(selectedSquare);
-    if (legal.some((move) => move.row === row && move.col === col)) {
-      const from = puzzleSquareName(selectedSquare.row, selectedSquare.col);
-      const to = puzzleSquareName(row, col);
-      const isSolution = puzzles[puzzleIndex].solution[0] === from &&
-        puzzles[puzzleIndex].solution[1] === to;
-      if (isSolution) {
-        document.querySelector("#moveFeedback").textContent = `Correct! ${from}–${to} is the winning tactic.`;
-        document.querySelector("#moveFeedback").style.color = "#39743d";
-        addXp(40);
-      } else {
-        document.querySelector("#moveFeedback").textContent = `Not quite — ${to} looks playable, but there may be a stronger move.`;
-        document.querySelector("#moveFeedback").style.color = "#a56d37";
-      }
-      selectedSquare = null;
-      renderPuzzleBoard();
-    } else if (piece && piece === piece.toUpperCase()) {
-      selectedSquare = { row, col };
-      renderPuzzleBoard();
-    } else {
-      selectedSquare = null;
-      renderPuzzleBoard();
-      document.querySelector("#moveFeedback").textContent = "Choose a white piece to begin.";
-    }
+    feedback.textContent = `Not quite — ${to} looks playable, but there may be a stronger move.`;
+    feedback.style.color = "#a56d37";
+    puzzleGame.undo();
+    renderPuzzleBoard();
   }
 }
 
@@ -178,13 +178,10 @@ document.querySelector("#newPuzzleButton").addEventListener("click", () => {
   loadPuzzle();
 });
 document.querySelector("#resetPuzzleButton").addEventListener("click", () => {
-  selectedSquare = null;
-  document.querySelector("#moveFeedback").textContent = "Board reset. Choose a white piece.";
-  document.querySelector("#moveFeedback").style.color = "";
-  renderPuzzleBoard();
+  loadPuzzle();
 });
 document.querySelector("#hintButton").addEventListener("click", () => {
-  document.querySelector("#moveFeedback").textContent = "Look for a move that gives check and forces the king toward the back rank.";
+  document.querySelector("#moveFeedback").textContent = `Look for a move starting from ${puzzles[puzzleIndex].solution[0]}.`;
   document.querySelector("#moveFeedback").style.color = "";
 });
 
@@ -258,7 +255,7 @@ document.querySelector("#reviewButton").addEventListener("click", () => {
     item.textContent = `${Math.floor(index / 2) + 1}${index % 2 ? "…" : "."} ${move}`;
     moveList.appendChild(item);
   });
-  addXp(25);
+  updateProgress({ gamesReviewed: progress.gamesReviewed + 1 }, 25);
   showToast("Analysis complete");
 });
 
@@ -292,17 +289,221 @@ document.querySelector("#soundButton").addEventListener("click", (event) => {
   showToast(event.currentTarget.textContent === "♪" ? "Sound enabled" : "Sound muted");
 });
 
-document.querySelector("#profileButton").addEventListener("click", () => showToast("Profile settings coming soon"));
+document.querySelector("#profileButton").addEventListener("click", openAccountDialog);
 
-function addXp(amount) {
-  const xp = document.querySelector("#xpCount");
-  const current = Number(xp.textContent.replace(",", ""));
-  xp.textContent = (current + amount).toLocaleString();
-  localStorage.setItem("chessly-xp", String(current + amount));
+function localDateKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
-const savedXp = Number(localStorage.getItem("chessly-xp"));
-if (savedXp) document.querySelector("#xpCount").textContent = savedXp.toLocaleString();
+function updateProgress(changes, xpAward = 0) {
+  progress = { ...progress, ...changes, xp: progress.xp + xpAward };
+  const today = localDateKey();
+  if (progress.lastActiveDate !== today) {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    progress.streakDays = progress.lastActiveDate === localDateKey(yesterday)
+      ? progress.streakDays + 1
+      : 1;
+    progress.lastActiveDate = today;
+  }
+  progress.dailyActivity[today] = (progress.dailyActivity[today] || 0) + 1;
+  const activityDates = Object.keys(progress.dailyActivity).sort();
+  for (const date of activityDates.slice(0, -30)) delete progress.dailyActivity[date];
+  saveProgress();
+}
+
+function saveProgress() {
+  updateProgressDisplay();
+  try {
+    localStorage.setItem(progressStorageKey(signedInUser?.id), JSON.stringify(progress));
+  } catch (error) {
+    console.error("Could not save progress in this browser:", error);
+    showToast("Progress could not be saved in this browser");
+  }
+  if (supabaseClient && signedInUser && syncReady) {
+    void syncProgress();
+  }
+}
+
+async function syncProgress() {
+  try {
+    const { error } = await supabaseClient
+      .from("profiles")
+      .update({ progress, updated_at: new Date().toISOString() })
+      .eq("id", signedInUser.id);
+    if (error) throw error;
+  } catch (error) {
+    console.error("Could not sync progress:", error);
+    showToast(`Progress sync failed: ${error.message || "Network error"}`);
+  }
+}
+
+function updateProgressDisplay() {
+  document.querySelector("#xpCount").textContent = progress.xp.toLocaleString();
+  document.querySelector("#xpTotal").textContent = progress.xp.toLocaleString();
+  document.querySelector("#puzzleTotal").textContent = progress.puzzlesSolved.toLocaleString();
+  document.querySelector("#reviewTotal").textContent = progress.gamesReviewed.toLocaleString();
+  document.querySelector("#streakCount").textContent = String(progress.streakDays);
+  document.querySelector("#streakSummary").textContent = `${progress.streakDays} day${progress.streakDays === 1 ? "" : "s"} in a row`;
+
+  const today = new Date();
+  const mondayOffset = (today.getDay() + 6) % 7;
+  let weeklyTotal = 0;
+  document.querySelectorAll("#weekChart [data-day]").forEach((bar) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() - mondayOffset + Number(bar.dataset.day));
+    const count = progress.dailyActivity[localDateKey(date)] || 0;
+    weeklyTotal += count;
+    bar.style.height = `${Math.max(8, Math.min(100, count * 18))}%`;
+    bar.classList.toggle("today", localDateKey(date) === localDateKey(today));
+  });
+  document.querySelector("#weeklyActivity").textContent = `${weeklyTotal} ${weeklyTotal === 1 ? "session" : "sessions"}`;
+  const displayName = signedInUser?.user_metadata?.display_name || signedInUser?.email?.split("@")[0] || "Guest learner";
+  document.querySelector("#profileName").textContent = displayName;
+  document.querySelector("#profileStatus").textContent = signedInUser
+    ? syncReady ? "Synced account" : "Account · sync unavailable"
+    : "Guest · saved on this device";
+  document.querySelector(".avatar").textContent = displayName.slice(0, 1).toUpperCase();
+}
+
+function setAccountDialogMode(mode) {
+  accountMode = mode;
+  const signingUp = mode === "signup";
+  document.querySelector("#accountTitle").textContent = signingUp ? "Keep your progress" : "Welcome back";
+  document.querySelector("#accountIntro").textContent = signingUp
+    ? "Create an account to sync your learning progress across devices."
+    : "Sign in to continue where you left off.";
+  document.querySelector("#displayNameField").hidden = !signingUp;
+  document.querySelector("#displayNameInput").required = signingUp;
+  document.querySelector("#passwordInput").autocomplete = signingUp ? "new-password" : "current-password";
+  document.querySelector("#accountSubmit").innerHTML = signingUp
+    ? 'Create account <span>→</span>'
+    : 'Sign in <span>→</span>';
+  document.querySelector("#accountModeSwitch").textContent = signingUp
+    ? "Already have an account? Sign in"
+    : "New to Chessly? Create an account";
+}
+
+function openAccountDialog() {
+  const dialog = document.querySelector("#accountDialog");
+  const form = document.querySelector("#accountForm");
+  const notice = document.querySelector("#accountConfigNotice");
+  const modeSwitch = document.querySelector("#accountModeSwitch");
+  const signOutButton = document.querySelector("#signOutButton");
+  if (signedInUser) {
+    document.querySelector("#accountTitle").textContent = signedInUser.user_metadata?.display_name || "Your account";
+    document.querySelector("#accountIntro").textContent = syncReady
+      ? `${signedInUser.email} · your progress is synced to your account.`
+      : `${signedInUser.email} · account progress sync is currently unavailable.`;
+    form.hidden = true;
+    modeSwitch.hidden = true;
+    signOutButton.hidden = false;
+  } else {
+    form.hidden = !supabaseClient;
+    notice.hidden = Boolean(supabaseClient);
+    modeSwitch.hidden = !supabaseClient;
+    signOutButton.hidden = true;
+    setAccountDialogMode(accountMode);
+  }
+  if (!dialog.open) dialog.showModal();
+}
+
+async function loadAccountProgress(user) {
+  signedInUser = user;
+  syncReady = false;
+  let profileLoaded = !user;
+  progress = user ? readProgress(user.id) : readProgress();
+  updateProgressDisplay();
+  if (user && supabaseClient) {
+    const { data, error } = await supabaseClient
+      .from("profiles")
+      .select("display_name, progress")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (error) {
+      console.error("Could not load account progress:", error);
+      showToast(`Could not load synced progress: ${error.message}`);
+    } else if (data) {
+      profileLoaded = true;
+      progress = { ...defaultProgress, ...data.progress, dailyActivity: data.progress?.dailyActivity || {} };
+      if (data.display_name && !user.user_metadata?.display_name) {
+        signedInUser = { ...user, user_metadata: { ...user.user_metadata, display_name: data.display_name } };
+      }
+      updateProgressDisplay();
+      localStorage.setItem(progressStorageKey(user.id), JSON.stringify(progress));
+    } else {
+      showToast("Account profile is missing; progress will stay local until it is restored");
+    }
+  }
+  syncReady = Boolean(user && profileLoaded);
+  updateProgressDisplay();
+}
+
+async function initializeAccounts() {
+  updateProgressDisplay();
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
+  try {
+    if (!window.supabase?.createClient) throw new Error("Supabase client library did not load");
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    await loadAccountProgress(data.session?.user || null);
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      window.setTimeout(() => {
+        void loadAccountProgress(session?.user || null);
+      }, 0);
+    });
+  } catch (error) {
+    console.error("Could not initialize account services:", error);
+    document.querySelector("#accountIntro").textContent = `Account service could not be reached: ${error.message}`;
+  }
+}
+
+document.querySelector("#accountModeSwitch").addEventListener("click", () => {
+  setAccountDialogMode(accountMode === "signup" ? "signin" : "signup");
+});
+document.querySelector("#accountForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!supabaseClient) {
+    showToast("Set up Supabase to enable accounts");
+    return;
+  }
+  const email = document.querySelector("#emailInput").value.trim();
+  const password = document.querySelector("#passwordInput").value;
+  const displayName = document.querySelector("#displayNameInput").value.trim();
+  try {
+    const result = accountMode === "signup"
+      ? await supabaseClient.auth.signUp({ email, password, options: { data: { display_name: displayName } } })
+      : await supabaseClient.auth.signInWithPassword({ email, password });
+    if (result.error) throw result.error;
+    if (accountMode === "signup" && !result.data.session) {
+      document.querySelector("#accountIntro").textContent = "Check your email to confirm your new account, then sign in.";
+      setAccountDialogMode("signin");
+      showToast("Confirmation email sent");
+      return;
+    }
+    document.querySelector("#accountDialog").close();
+    showToast(accountMode === "signup" ? "Account created" : "Signed in");
+  } catch (error) {
+    console.error("Account request failed:", error);
+    showToast(error.message || "Account request failed");
+  }
+});
+document.querySelector("#signOutButton").addEventListener("click", async () => {
+  const { error } = await supabaseClient.auth.signOut();
+  if (error) {
+    console.error("Could not sign out:", error);
+    showToast(`Sign out failed: ${error.message}`);
+    return;
+  }
+  document.querySelector("#accountDialog").close();
+  showToast("Signed out");
+});
+
+initializeAccounts();
 
 let toastTimer;
 function showToast(message) {

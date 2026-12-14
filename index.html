@@ -6,6 +6,9 @@
     <meta name="theme-color" content="#15191d" />
     <title>Chessly — Learn chess</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23171b1f'/%3E%3Ctext x='32' y='48' text-anchor='middle' font-size='44' fill='white'%3E♞%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="vendor/chessground/chessground.base.css" />
+    <link rel="stylesheet" href="vendor/chessground/chessground.brown.css" />
+    <link rel="stylesheet" href="vendor/chessground/chessground.cburnett.css" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -38,7 +41,7 @@
           </div>
           <button class="profile" id="profileButton" aria-label="Open profile">
             <span class="avatar">V</span>
-            <span class="profile-copy"><strong>Chess learner</strong><span>Beginner · 800</span></span>
+            <span class="profile-copy"><strong id="profileName">Guest learner</strong><span id="profileStatus">Save progress with an account</span></span>
             <span class="chevron">›</span>
           </button>
         </div>
@@ -53,7 +56,7 @@
           </div>
           <div class="top-actions">
             <button class="icon-button" id="soundButton" aria-label="Toggle sound">♪</button>
-            <div class="xp"><span class="xp-star">✦</span><strong id="xpCount">1,240</strong><span>XP</span></div>
+            <div class="xp"><span class="xp-star">✦</span><strong id="xpCount">0</strong><span>XP</span></div>
           </div>
         </header>
 
@@ -104,20 +107,24 @@
 
           <div class="progress-grid">
             <article class="progress-card">
-              <div class="card-heading"><h3>Weekly progress</h3><span class="positive">+12%</span></div>
+              <div class="card-heading"><h3>Learning activity</h3><span class="positive" id="weeklyActivity">0 this week</span></div>
               <div class="week-chart" id="weekChart">
-                <div><span style="height:38%"></span><b>M</b></div>
-                <div><span style="height:55%"></span><b>T</b></div>
-                <div><span style="height:46%"></span><b>W</b></div>
-                <div><span style="height:78%"></span><b>T</b></div>
-                <div><span class="today" style="height:64%"></span><b>F</b></div>
-                <div><span style="height:24%"></span><b>S</b></div>
-                <div><span style="height:18%"></span><b>S</b></div>
+                <div><span data-day="0"></span><b>M</b></div>
+                <div><span data-day="1"></span><b>T</b></div>
+                <div><span data-day="2"></span><b>W</b></div>
+                <div><span data-day="3"></span><b>T</b></div>
+                <div><span data-day="4"></span><b>F</b></div>
+                <div><span data-day="5"></span><b>S</b></div>
+                <div><span data-day="6"></span><b>S</b></div>
               </div>
             </article>
             <article class="goal-card">
-              <div class="card-heading"><h3>Daily goal</h3><strong>12 / 20 min</strong></div>
-              <div class="progress-ring"><div><strong>60%</strong><span>Complete</span></div></div>
+              <div class="card-heading"><h3>Your progress</h3><strong id="streakSummary">0 day streak</strong></div>
+              <div class="profile-metrics">
+                <div><strong id="puzzleTotal">0</strong><span>Puzzles solved</span></div>
+                <div><strong id="reviewTotal">0</strong><span>Games reviewed</span></div>
+                <div><strong id="xpTotal">0</strong><span>Total XP</span></div>
+              </div>
             </article>
           </div>
         </section>
@@ -139,7 +146,7 @@
                 <button id="resetPuzzleButton">Reset</button>
                 <button id="hintButton">Hint</button>
               </div>
-              <div class="chess-board" id="puzzleBoard" aria-label="Interactive chess board"></div>
+              <div class="chess-board cg-wrap" id="puzzleBoard" aria-label="Interactive chess board"></div>
             </div>
           </div>
         </section>
@@ -182,7 +189,28 @@
       </main>
     </div>
 
+    <dialog class="account-dialog" id="accountDialog" aria-labelledby="accountTitle">
+      <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close">×</button></form>
+      <div class="account-content">
+        <span class="tag">Chessly account</span>
+        <h2 id="accountTitle">Keep your progress</h2>
+        <p id="accountIntro">Sign in to sync your learning progress across devices.</p>
+        <div class="account-config-notice" id="accountConfigNotice" hidden>
+          Accounts are not configured yet. Add your Supabase project URL and public anon key to <code>supabase-config.js</code>, then run the SQL in <code>supabase/schema.sql</code>.
+        </div>
+        <form id="accountForm">
+          <label id="displayNameField">Display name<input id="displayNameInput" autocomplete="nickname" maxlength="40" /></label>
+          <label>Email<input id="emailInput" type="email" autocomplete="email" required /></label>
+          <label>Password<input id="passwordInput" type="password" autocomplete="current-password" minlength="8" required /></label>
+          <button class="primary-button account-submit" id="accountSubmit" type="submit">Create account <span>→</span></button>
+        </form>
+        <button class="text-button account-switch" id="accountModeSwitch" type="button">Already have an account? Sign in</button>
+        <button class="secondary-button account-signout" id="signOutButton" type="button" hidden>Sign out</button>
+      </div>
+    </dialog>
+
     <div class="toast" id="toast" role="status"></div>
+    <script src="vendor/supabase/supabase.js"></script>
     <script type="module" src="app.js"></script>
   </body>
 </html>
