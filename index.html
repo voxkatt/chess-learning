@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#15191d" />
+    <title>Chessly — Learn chess</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23171b1f'/%3E%3Ctext x='32' y='48' text-anchor='middle' font-size='44' fill='white'%3E♞%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="Chessly home">
+          <span class="brand-mark">♞</span>
+          <span>Chessly</span>
+        </a>
+
+        <nav class="main-nav" aria-label="Primary navigation">
+          <button class="nav-item active" data-view="home">
+            <span class="nav-icon">⌂</span><span>Home</span>
+          </button>
+          <button class="nav-item" data-view="puzzles">
+            <span class="nav-icon">♜</span><span>Puzzles</span>
+          </button>
+          <button class="nav-item" data-view="openings">
+            <span class="nav-icon">◫</span><span>Openings</span>
+          </button>
+          <button class="nav-item" data-view="review">
+            <span class="nav-icon">◎</span><span>Game review</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="streak-card">
+            <div class="flame">♨</div>
+            <div><strong id="streakCount">7</strong><span>day streak</span></div>
+          </div>
+          <button class="profile" id="profileButton" aria-label="Open profile">
+            <span class="avatar">V</span>
+            <span class="profile-copy"><strong>Chess learner</strong><span>Beginner · 800</span></span>
+            <span class="chevron">›</span>
+          </button>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <button class="mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button>
+          <div>
+            <p class="eyebrow" id="viewEyebrow">Your dashboard</p>
+            <h1 id="viewTitle">Good afternoon</h1>
+          </div>
+          <div class="top-actions">
+            <button class="icon-button" id="soundButton" aria-label="Toggle sound">♪</button>
+            <div class="xp"><span class="xp-star">✦</span><strong id="xpCount">1,240</strong><span>XP</span></div>
+          </div>
+        </header>
+
+        <section class="view active" id="homeView">
+          <div class="hero-grid">
+            <article class="continue-card">
+              <div class="continue-copy">
+                <span class="tag">Continue learning</span>
+                <h2>Control the center</h2>
+                <p>Lesson 4 of 8 · 12 min</p>
+                <button class="primary-button" data-view-link="puzzles">Continue lesson <span>→</span></button>
+              </div>
+              <div class="mini-board" id="miniBoard" aria-label="Chess lesson preview"></div>
+            </article>
+
+            <article class="daily-card">
+              <div class="card-heading">
+                <div><span class="tag muted">Daily challenge</span><h2>Find the tactic</h2></div>
+                <span class="difficulty">Medium</span>
+              </div>
+              <div class="daily-timer"><span>◷</span><strong id="dailyTimer">08:42</strong></div>
+              <button class="secondary-button" data-view-link="puzzles">Solve puzzle <span>→</span></button>
+            </article>
+          </div>
+
+          <div class="section-heading">
+            <div><p class="eyebrow">Practice</p><h2>Choose a training</h2></div>
+            <button class="text-button" data-view-link="puzzles">View all <span>→</span></button>
+          </div>
+
+          <div class="training-grid">
+            <button class="training-card" data-view-link="puzzles">
+              <div class="training-icon tactics">♕</div>
+              <div class="training-copy"><strong>Tactics</strong><span>Sharpen your calculation</span></div>
+              <span class="training-arrow">›</span>
+            </button>
+            <button class="training-card" data-view-link="openings">
+              <div class="training-icon openings">♙</div>
+              <div class="training-copy"><strong>Openings</strong><span>Build a trusted repertoire</span></div>
+              <span class="training-arrow">›</span>
+            </button>
+            <button class="training-card" data-view-link="review">
+              <div class="training-icon review">⌕</div>
+              <div class="training-copy"><strong>Game review</strong><span>Learn from every move</span></div>
+              <span class="training-arrow">›</span>
+            </button>
+          </div>
+
+          <div class="progress-grid">
+            <article class="progress-card">
+              <div class="card-heading"><h3>Weekly progress</h3><span class="positive">+12%</span></div>
+              <div class="week-chart" id="weekChart">
+                <div><span style="height:38%"></span><b>M</b></div>
+                <div><span style="height:55%"></span><b>T</b></div>
+                <div><span style="height:46%"></span><b>W</b></div>
+                <div><span style="height:78%"></span><b>T</b></div>
+                <div><span class="today" style="height:64%"></span><b>F</b></div>
+                <div><span style="height:24%"></span><b>S</b></div>
+                <div><span style="height:18%"></span><b>S</b></div>
+              </div>
+            </article>
+            <article class="goal-card">
+              <div class="card-heading"><h3>Daily goal</h3><strong>12 / 20 min</strong></div>
+              <div class="progress-ring"><div><strong>60%</strong><span>Complete</span></div></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="puzzlesView">
+          <div class="puzzle-layout">
+            <aside class="puzzle-panel">
+              <div><span class="tag">Tactic trainer</span><h2 id="puzzleTitle">Back-rank weakness</h2></div>
+              <p id="puzzlePrompt">White to move. Win material or deliver mate.</p>
+              <div class="puzzle-stats">
+                <div><span>Rating</span><strong id="puzzleRating">1,150</strong></div>
+                <div><span>Solved</span><strong id="solvedCount">68%</strong></div>
+              </div>
+              <div class="move-feedback" id="moveFeedback" aria-live="polite">Choose a white piece to begin.</div>
+              <button class="primary-button" id="newPuzzleButton">Next puzzle <span>→</span></button>
+            </aside>
+            <div class="board-wrap">
+              <div class="board-toolbar">
+                <button id="resetPuzzleButton">Reset</button>
+                <button id="hintButton">Hint</button>
+              </div>
+              <div class="chess-board" id="puzzleBoard" aria-label="Interactive chess board"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="openingsView">
+          <div class="section-heading">
+            <div><p class="eyebrow">Opening explorer</p><h2>Build your repertoire</h2></div>
+            <div class="search-field"><span>⌕</span><input id="openingSearch" type="search" placeholder="Search openings" /></div>
+          </div>
+          <div class="opening-grid" id="openingGrid"></div>
+        </section>
+
+        <section class="view" id="reviewView">
+          <div class="review-layout">
+            <aside class="review-panel">
+              <span class="tag">Game analysis</span>
+              <h2>Review your game</h2>
+              <label for="pgnInput">Paste PGN</label>
+              <textarea id="pgnInput" rows="11" placeholder="[Event &quot;Casual game&quot;]&#10;&#10;1. e4 e5 2. Nf3 Nc6 3. Bb5 a6"></textarea>
+              <button class="primary-button" id="reviewButton">Analyze game <span>→</span></button>
+              <p class="review-note">Your game is processed locally in your browser.</p>
+            </aside>
+            <div class="review-results">
+              <div class="review-empty" id="reviewEmpty">
+                <div class="review-empty-icon">◎</div>
+                <h3>Ready to analyze</h3>
+                <p>Paste a game in PGN format to see moves and key moments.</p>
+              </div>
+              <div id="reviewAnalysis" hidden>
+                <div class="review-score">
+                  <div><span>Accuracy</span><strong id="accuracyScore">—</strong></div>
+                  <div><span>Key blunders</span><strong id="blunderCount">—</strong></div>
+                  <div><span>Moves</span><strong id="moveCount">—</strong></div>
+                </div>
+                <div class="move-list" id="moveList"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
